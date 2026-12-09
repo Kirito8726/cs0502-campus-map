@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS0502 Map · 校园地图与寻路</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23A6192E'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div class="brand-text">
+      <h1>CS0502 Map</h1>
+      <p>校园地图与寻路 · 上海交通大学闵行校区</p>
+    </div>
+  </div>
+  <div class="top-meta">
+    <span class="mode-badge" id="modeBadge" hidden></span>
+    <span class="tag">第二部分 · 界面与可视化</span>
+    <span class="top-stats" id="topStats"></span>
+  </div>
+</header>
+
+<main>
+  <aside class="panel" id="panel">
+    <section class="card">
+      <div class="card-head">
+        <h2>起终点</h2>
+        <button class="link-btn" id="clearBtn" type="button">清空</button>
+      </div>
+
+      <div class="endpoint">
+        <label class="ep-label" for="startInput"><i class="dot dot-start"></i>起点</label>
+        <div class="combo">
+          <input id="startInput" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="搜索地点，或点右上角在地图选点">
+          <button class="pin-btn" id="startPick" type="button" title="在地图上选择起点" aria-label="在地图上选择起点">◎</button>
+          <ul class="menu" id="startMenu" role="listbox" hidden></ul>
+        </div>
+        <div class="ep-sub" id="startSub" hidden></div>
+      </div>
+
+      <button class="swap-btn" id="swapBtn" type="button" title="交换起终点" aria-label="交换起终点">⇅</button>
+
+      <div class="endpoint">
+        <label class="ep-label" for="goalInput"><i class="dot dot-goal"></i>终点</label>
+        <div class="combo">
+          <input id="goalInput" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="搜索地点，或点右上角在地图选点">
+          <button class="pin-btn" id="goalPick" type="button" title="在地图上选择终点" aria-label="在地图上选择终点">◎</button>
+          <ul class="menu" id="goalMenu" role="listbox" hidden></ul>
+        </div>
+        <div class="ep-sub" id="goalSub" hidden></div>
+      </div>
+
+      <p class="micro">点击地图空白处：先设起点，再设终点；再次点击可改终点。</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>寻路设置</h2></div>
+
+      <div class="field">
+        <span class="field-label">算法</span>
+        <div class="seg" id="algoSeg" role="group" aria-label="寻路算法">
+          <button type="button" data-algo="bfs">BFS</button>
+          <button type="button" data-algo="dijkstra">Dijkstra</button>
+          <button type="button" data-algo="astar" class="on">A*</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">出行方式</span>
+        <div class="seg seg-sm" id="profileSeg" role="group" aria-label="出行方式">
+          <button type="button" data-profile="walk" class="on">步行</button>
+          <button type="button" data-profile="bike">骑行</button>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="runBtn" type="button" disabled>
+        <span class="btn-text">开始寻路</span>
+      </button>
+      <p class="micro" id="algoHint">A*：Dijkstra + 直线距离启发，最优且访问更少</p>
+    </section>
+
+    <section class="card" id="resultCard" hidden>
+      <div class="card-head">
+        <h2>寻路结果</h2>
+        <span class="algo-chip" id="resAlgo">A*</span>
+      </div>
+      <p class="res-ends" id="resEnds"></p>
+      <div class="stats">
+        <div class="stat"><b id="stDist">—</b><span id="stDistLabel">里程 (m)</span></div>
+        <div class="stat"><b id="stHops">—</b><span>跳数</span></div>
+        <div class="stat"><b id="stVisited">—</b><span>访问节点</span></div>
+        <div class="stat"><b id="stMs">—</b><span>耗时 (ms)</span></div>
+      </div>
+      <p class="note" id="resNote"></p>
+
+      <div class="cmp-block">
+        <div class="cmp-head">
+          <h3>算法对比</h3>
+          <span class="tiny">同一对起终点 · 点击行切换算法</span>
+        </div>
+        <table class="cmp" id="cmpTable">
+          <thead>
+            <tr><th>算法</th><th id="cmpDistHead">里程 (m)</th><th>跳数</th><th>访问</th><th>耗时 (ms)</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="note" id="cmpNote"></p>
+      </div>
+    </section>
+
+    <details class="card legend" id="legendCard">
+      <summary><h2>图例</h2><span class="chev">▾</span></summary>
+      <div class="legend-grid">
+        <span class="lg-line lg-major"></span><span>主干道</span>
+        <span class="lg-line lg-minor"></span><span>支路 / 内部道路</span>
+        <span class="lg-line lg-slow"></span><span>步行小径 / 自行车道</span>
+        <span class="lg-line lg-boundary"></span><span>校区边界（OSM way 288249651）</span>
+      </div>
+      <div class="legend-grid lg-pois">
+        <span class="lg-dot" style="--c:#7B5EA7"></span><span>文化 / 图书</span>
+        <span class="lg-dot" style="--c:#2F6D8F"></span><span>交通 / 站点</span>
+        <span class="lg-dot" style="--c:#C07830"></span><span>餐饮 / 商店</span>
+        <span class="lg-dot" style="--c:#4F7D4F"></span><span>体育设施</span>
+        <span class="lg-dot" style="--c:#9A9387"></span><span>建筑</span>
+        <span class="lg-dot" style="--c:#A6192E"></span><span>搜索足迹 / 路线</span>
+      </div>
+    </details>
+
+    <p class="side-foot">数据 © OpenStreetMap contributors（ODbL 1.0）<br>
+      路网由第一部分脚本从 OSM 快照确定性构建</p>
+  </aside>
+
+  <div class="map-wrap" id="mapWrap">
+    <canvas id="map"></canvas>
+
+    <div class="map-controls">
+      <button id="zoomIn" type="button" title="放大" aria-label="放大">+</button>
+      <button id="zoomOut" type="button" title="缩小" aria-label="缩小">−</button>
+      <button id="fitBtn" type="button" title="回到全图" aria-label="回到全图">⌂</button>
+    </div>
+
+    <div class="hint-pill" id="hintPill">拖拽平移 · 滚轮缩放 · 点击地图设置起终点</div>
+
+    <div class="playbar" id="playbar" hidden>
+      <span class="pb-algo" id="pbAlgo">A*</span>
+      <span class="pb-text" id="pbText">搜索过程</span>
+      <button id="replayBtn" type="button">重播搜索</button>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <div class="scalebar" id="scalebar"><i></i><span id="scaleText">200 m</span></div>
+    <div class="map-attr">© OpenStreetMap contributors · ODbL</div>
+  </div>
+</main>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
