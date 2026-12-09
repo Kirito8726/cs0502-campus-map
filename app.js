@@ -1018,20 +1018,26 @@
     payload: null,
 
     async init() {
-      if (location.protocol === "file:") {
-        this.mode = "local";
-        this.payload = await loadLocalData();
-        updateModeBadge();
-        return this.payload;
+      // 仅在本机（127.0.0.1 / localhost）尝试第一部分 Python 服务；
+      // 公网静态托管直接使用内置引擎，避免无谓的 /api 404 请求。
+      // 可用 ?backend=http 强制走服务，?backend=local 强制走内置引擎。
+      const forced = new URLSearchParams(location.search).get("backend");
+      const loopback = ["127.0.0.1", "localhost", "::1", ""].includes(location.hostname);
+      const allowHttp = location.protocol !== "file:" &&
+        (forced === "http" || (loopback && forced !== "local"));
+
+      if (allowHttp) {
+        try {
+          this.payload = await fetchJSON("/api/map");
+          this.mode = "http";
+          updateModeBadge();
+          return this.payload;
+        } catch (err) {
+          // 本地服务未启动：继续走内置引擎
+        }
       }
-      try {
-        this.payload = await fetchJSON("/api/map");
-        this.mode = "http";
-      } catch (err) {
-        this.mode = "local";
-        this.payload = await loadLocalData();
-        showToast("未检测到本地服务，已切换为内置算法引擎", "ok");
-      }
+      this.mode = "local";
+      this.payload = await loadLocalData();
       updateModeBadge();
       return this.payload;
     },
